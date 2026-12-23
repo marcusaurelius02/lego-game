@@ -13,6 +13,7 @@ export const GROUPS = [
   { id: 'round', label: 'Round' },
   { id: 'places', label: 'Places' },
   { id: 'machines', label: 'Machines' },
+  { id: 'cars', label: 'Cars' },
   { id: 'life', label: 'Life' },
 ];
 
@@ -38,6 +39,7 @@ const part = (group, name, shape, w, d, h, more = {}) => ({ group, name, shape, 
 //   solid  cells the part fills          (default: all)
 //   act    what it does in play mode
 //   spin   the axis and height its fixed-colour half turns about in play mode
+//   light  the colour it shines in dark places
 //   twin   the part that is its mirror image, when that is a different part
 // Ids are stored in saved builds, so never rename or remove one.
 export const PARTS = {
@@ -84,11 +86,33 @@ export const PARTS = {
 
   wheels: part('machines', 'Wheels', 'wheels', 4, 2, BRICK, { studs: middle, feet: middle, act: 'wheels', spin: { axis: 'x', y: 0.6 } }),
   bigwheels: part('machines', 'Monster wheels', 'bigwheels', 4, 4, 6, { studs: bigMiddle, feet: bigMiddle, act: 'wheels', spin: { axis: 'x', y: 1.2 } }),
-  carwheels: part('machines', 'Sports car wheels', 'carwheels', 8, 4, 6, {
+  carwheels: part('cars', 'Sports car wheels', 'carwheels', 8, 4, 6, {
     feet: cells(8, 4, (x) => x > 0 && x < 7), act: 'wheels', spin: { axis: 'x', y: 1 },
   }),
-  screen: part('machines', 'Windscreen', 'screen', 6, 3, 6, { studs: row(6) }),
-  pane: part('machines', 'Side window', 'pane', 4, 1, 6),
+  screen: part('cars', 'Windscreen', 'screen', 6, 3, 6, { studs: row(6) }),
+  pane: part('cars', 'Side window', 'pane', 4, 1, 6),
+  archwheels: part('cars', 'Racing wheels', 'archwheels', 8, 4, 7, {
+    feet: cells(8, 4, (x) => x > 0 && x < 7), act: 'wheels', spin: { axis: 'x', y: 1.25 },
+  }),
+  glassF: part('cars', 'Slanted windscreen', 'glassF', 8, 4, 6, {
+    studs: cells(8, 4, (x, z) => z === 0 && x > 0 && x < 7),
+    feet: cells(8, 4, (x, z) => z === 3 || x % 7 === 0), solid: cells(8, 4, (x, z) => z === 3 || x < 2 || x > 5),
+  }),
+  glassS: part('cars', 'Slanted side window', 'glassS', 4, 2, 6, { studs: row(4), feet: row(4, 1) }),
+  bonnet1: part('cars', 'Narrow bonnet curve', 'lowcurve', 1, 4, 2, { studs: [] }),
+  bonnet2: part('cars', 'Wide bonnet curve', 'lowcurve', 2, 4, 2, { studs: [] }),
+  lip: part('cars', 'Curved edge tile', 'lowcurve', 2, 2, 1, { studs: [] }),
+  headlight: part('cars', 'Twin headlights', 'headlight', 2, 1, BRICK, { light: '#fff0c8' }),
+  taillight: part('cars', 'Twin tail lights', 'taillight', 2, 1, BRICK, { light: '#ff2a1a' }),
+  grille: part('cars', 'Grille', 'grille', 4, 1, BRICK),
+  numberplate: part('cars', 'Number plate', 'numberplate', 2, 1, BRICK),
+  exhaust: part('cars', 'Exhaust pipe', 'exhaust', 2, 2, 1),
+  mirrorL: part('cars', 'Left mirror', 'mirror', 1, 1, 2, { studs: [], twin: 'mirrorR' }),
+  mirrorR: part('cars', 'Right mirror', 'mirror', 1, 1, 2, { studs: [], twin: 'mirrorL' }),
+  aerofoil: part('cars', 'Racing wing', 'aerofoil', 8, 2, 2, { studs: [] }),
+  seat: part('cars', 'Racing seat', 'seat', 2, 1, 5, { studs: [] }),
+  slashF: part('cars', 'Stripe front', 'slashF', 1, 1, 2),
+  slashB: part('cars', 'Stripe back', 'slashB', 1, 1, 2),
   prop: part('machines', 'Propeller', 'prop', 1, 1, BRICK, { act: 'prop', spin: { axis: 'z', y: 0.6 } }),
   rotor: part('machines', 'Helicopter blades', 'rotor', 1, 1, 2, { studs: [], act: 'rotor', spin: { axis: 'y', y: 0 } }),
   jet: part('machines', 'Jet engine', 'jet', 2, 2, BRICK, { act: 'jet' }),
@@ -99,7 +123,7 @@ export const PARTS = {
   eye: part('life', 'Eye', 'eye', 1, 1, BRICK),
   mouth: part('life', 'Mouth', 'mouth', 2, 1, BRICK),
   spike: part('life', 'Spike', 'spike', 1, 1, BRICK, { studs: [] }),
-  driver: part('life', 'Driver', 'driver', 2, 1, 6, { studs: [] }),
+  driver: part('cars', 'Driver', 'driver', 2, 1, 6, { studs: [] }),
   figure: part('life', 'Person', 'figure', 2, 1, 10, { studs: [] }),
 };
 
@@ -125,14 +149,14 @@ export const COLORS = {
   gold: { name: 'Gold', hex: '#c9962b' },
   glass: { name: 'Clear blue', hex: '#8fd6f5', kind: 'clear' },
   ruby: { name: 'Clear red', hex: '#f0424a', kind: 'clear' },
-  smoke: { name: 'Clear black', hex: '#2a2d33', kind: 'clear' },
+  smoke: { name: 'Clear black', hex: '#14161a', kind: 'tint' },
   amber: { name: 'Clear yellow', hex: '#ffd84a', kind: 'clear' },
   glowY: { name: 'Glowing yellow', hex: '#ffd54a', kind: 'glow' },
   glowR: { name: 'Glowing red', hex: '#ff4a3d', kind: 'glow' },
   glowB: { name: 'Glowing blue', hex: '#45c8ff', kind: 'glow' },
   glowG: { name: 'Glowing green', hex: '#5dff6a', kind: 'glow' },
 };
-/** solid, clear or glow */
+/** solid, clear, tint (dark glass) or glow */
 export const kindOf = (color) => COLORS[color].kind ?? 'solid';
 
 /** Width and depth of a part after r quarter turns. */

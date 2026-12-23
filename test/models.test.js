@@ -24,3 +24,11 @@ test('models are all different and have ideas to go further', () => {
   assert.equal(new Set(MODELS.map((m) => m.id)).size, MODELS.length);
   for (const m of MODELS) assert.ok(m.ideas.length === 3 && m.level >= 1 && m.level <= 3, m.name);
 });
+
+test('the street racer is one solid piece of 200 bricks, so nothing is left behind when it drives', () => {
+  const world = new World();
+  const car = MODELS.find((m) => m.id === 'street-racer');
+  car.steps.flatMap((s) => s.bricks).forEach((b) => world.add(b));
+  assert.equal(world.bricks.size, 200);
+  assert.equal(world.structures().length, 1);
+});

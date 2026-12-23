@@ -731,7 +731,7 @@ export class Game {
     const { rig } = this.stage;
     if (this.guide) {
       const { model, step } = this.guide;
-      const theta = model.steps[step].view === 'back' ? Math.PI - model.theta : model.theta;
+      const theta = { back: Math.PI - model.theta, right: -model.theta }[model.steps[step].view] ?? model.theta;
       const built = Math.max(this.world.top, ...this.guide.todo.map((b) => b.y + PARTS[b.type].h));
       rig.frame({ x: 0, z: 0, y: built * 0.19, size: Math.max(model.width, model.height * 0.4) * 0.8 }, { theta, phi: 1.05 });
       return;

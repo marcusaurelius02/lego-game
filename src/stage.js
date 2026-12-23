@@ -23,6 +23,7 @@ const LAMPS = 4; // how many glowing bricks light up what is around them
 
 export function material(kind) {
   if (kind === 'clear') return new THREE.MeshStandardMaterial({ roughness: 0.06, transparent: true, opacity: 0.5, envMapIntensity: 1.6 });
+  if (kind === 'tint') return new THREE.MeshStandardMaterial({ roughness: 0.05, transparent: true, opacity: 0.64, envMapIntensity: 2 });
   if (kind === 'glow') return new THREE.MeshBasicMaterial();
   return new THREE.MeshStandardMaterial({ roughness: 0.2 });
 }
@@ -82,7 +83,7 @@ export class Stage {
     this.fx = new Particles(scene);
     this.setWorld('room');
 
-    this.materials = { solid: material('solid'), clear: material('clear'), glow: material('glow'), trim: trimMaterial() };
+    this.materials = { solid: material('solid'), clear: material('clear'), tint: material('tint'), glow: material('glow'), trim: trimMaterial() };
     this.held = new THREE.Group();
     this.ghosts = new THREE.Group();
     this.twin = new THREE.Group(); // mirror image of the ghost
@@ -259,14 +260,18 @@ export class Stage {
   // Let a few glowing bricks, spread out, light their surroundings.
   #lightUp() {
     const chosen = [];
-    for (const b of this.bricks ?? []) {
-      if (chosen.length === LAMPS) break;
-      if (kindOf(b.color) !== 'glow') continue;
-      const at = partPosition(b);
-      if (this.poses?.has(b.id)) at.setFromMatrixPosition(this.poses.get(b.id));
-      at.y += PARTS[b.type].h * PLATE + 0.4;
-      if (chosen.every((c) => c.at.distanceTo(at) > 5)) chosen.push({ at, color: COLORS[b.color].hex });
-    }
+    const add = (b, color, ahead) => {
+      if (chosen.length === LAMPS) return;
+      const m = this.poses?.get(b.id)
+        ?? new THREE.Matrix4().makeRotationY(b.rot * Math.PI / 2).setPosition(partPosition(b));
+      const h = PARTS[b.type].h * PLATE;
+      const at = new THREE.Vector3(0, ahead ? h / 2 : h + 0.4, ahead).applyMatrix4(m);
+      if (chosen.every((c) => c.at.distanceTo(at) > 5)) chosen.push({ at, color });
+    };
+    const all = this.bricks ?? [];
+    // Car lights shine forwards, and only make a difference in the dark.
+    if (this.world.dark) for (const b of all) if (PARTS[b.type].light) add(b, PARTS[b.type].light, 2.8);
+    for (const b of all) if (kindOf(b.color) === 'glow') add(b, COLORS[b.color].hex, 0);
     this.lamps.forEach((lamp, i) => {
       lamp.intensity = chosen[i] ? (this.world.dark ? 34 : 8) : 0;
       if (chosen[i]) { lamp.position.copy(chosen[i].at); lamp.color.set(chosen[i].color); }

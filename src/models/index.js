@@ -1,7 +1,8 @@
 import stegosaurus from './stegosaurus.js';
 import { castle, cottage } from './buildings.js';
 import { dragon, robot } from './characters.js';
-import { helicopter, monsterTruck, pirateShip, raceCar, rocket, starfighter, streetRacer } from './vehicles.js';
+import { streetRacer } from './street-racer.js';
+import { helicopter, monsterTruck, pirateShip, raceCar, rocket, starfighter } from './vehicles.js';
 import { PARTS, footprint } from '../parts.js';
 import { SIZE } from '../world.js';
 

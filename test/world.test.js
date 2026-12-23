@@ -32,6 +32,15 @@ test('smooth tiles and slopes only hold bricks where they have studs', () => {
   assert.equal(w.canPlace([brick('b2x1', 4, 3, 5)]), false);
 });
 
+test('every stud has its own brick under it, also on hollow parts', () => {
+  for (const type of Object.keys(PARTS)) for (const [x, z] of studCells(type, 0)) {
+    const w = new World();
+    const base = w.add(brick(type, 4, 0, 4));
+    const small = brick('p1x1', 4 + x, PARTS[type].h, 4 + z);
+    assert.deepEqual([...w.neighbours(small)], [base.id], `${type} ${x},${z}`);
+  }
+});
+
 test('studs turn with the slope', () => {
   const cells = [0, 1, 2, 3].map((r) => studCells('s2x2', r).map(String).sort().join(' '));
   assert.deepEqual(cells, ['0,0 1,0', '0,0 0,1', '0,1 1,1', '1,0 1,1']);

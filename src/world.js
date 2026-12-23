@@ -45,7 +45,10 @@ export class World {
 
   #eachCell({ type, x, y, z, rot }, fn) {
     const solid = partCells(type, rot, 'solid');
-    for (let j = 0; j < PARTS[type].h; j++) for (const [i, k] of solid) fn(key(x + i, y + j, z + k));
+    const { h } = PARTS[type];
+    for (let j = 0; j < h; j++) for (const [i, k] of solid) fn(key(x + i, y + j, z + k));
+    // A stud always has its own brick right under it, even on a hollow part.
+    for (const [i, k] of partCells(type, rot, 'studs')) fn(key(x + i, y + h - 1, z + k));
   }
 
   #eachStud({ type, x, y, z, rot }, fn) {
