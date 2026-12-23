@@ -84,6 +84,11 @@ export const PARTS = {
 
   wheels: part('machines', 'Wheels', 'wheels', 4, 2, BRICK, { studs: middle, feet: middle, act: 'wheels', spin: { axis: 'x', y: 0.6 } }),
   bigwheels: part('machines', 'Monster wheels', 'bigwheels', 4, 4, 6, { studs: bigMiddle, feet: bigMiddle, act: 'wheels', spin: { axis: 'x', y: 1.2 } }),
+  carwheels: part('machines', 'Sports car wheels', 'carwheels', 8, 4, 6, {
+    feet: cells(8, 4, (x) => x > 0 && x < 7), act: 'wheels', spin: { axis: 'x', y: 1 },
+  }),
+  screen: part('machines', 'Windscreen', 'screen', 6, 3, 6, { studs: row(6) }),
+  pane: part('machines', 'Side window', 'pane', 4, 1, 6),
   prop: part('machines', 'Propeller', 'prop', 1, 1, BRICK, { act: 'prop', spin: { axis: 'z', y: 0.6 } }),
   rotor: part('machines', 'Helicopter blades', 'rotor', 1, 1, 2, { studs: [], act: 'rotor', spin: { axis: 'y', y: 0 } }),
   jet: part('machines', 'Jet engine', 'jet', 2, 2, BRICK, { act: 'jet' }),
@@ -94,6 +99,7 @@ export const PARTS = {
   eye: part('life', 'Eye', 'eye', 1, 1, BRICK),
   mouth: part('life', 'Mouth', 'mouth', 2, 1, BRICK),
   spike: part('life', 'Spike', 'spike', 1, 1, BRICK, { studs: [] }),
+  driver: part('life', 'Driver', 'driver', 2, 1, 6, { studs: [] }),
   figure: part('life', 'Person', 'figure', 2, 1, 10, { studs: [] }),
 };
 
@@ -113,15 +119,18 @@ export const COLORS = {
   brown: { name: 'Brown', hex: '#6d3b1f' },
   white: { name: 'White', hex: '#f1f0ea' },
   grey: { name: 'Grey', hex: '#8f9496' },
+  silver: { name: 'Light grey', hex: '#c3c7c9' },
   slate: { name: 'Dark grey', hex: '#4c5257' },
   black: { name: 'Black', hex: '#1c1d20' },
   gold: { name: 'Gold', hex: '#c9962b' },
   glass: { name: 'Clear blue', hex: '#8fd6f5', kind: 'clear' },
   ruby: { name: 'Clear red', hex: '#f0424a', kind: 'clear' },
+  smoke: { name: 'Clear black', hex: '#2a2d33', kind: 'clear' },
   amber: { name: 'Clear yellow', hex: '#ffd84a', kind: 'clear' },
   glowY: { name: 'Glowing yellow', hex: '#ffd54a', kind: 'glow' },
   glowR: { name: 'Glowing red', hex: '#ff4a3d', kind: 'glow' },
   glowB: { name: 'Glowing blue', hex: '#45c8ff', kind: 'glow' },
+  glowG: { name: 'Glowing green', hex: '#5dff6a', kind: 'glow' },
 };
 /** solid, clear or glow */
 export const kindOf = (color) => COLORS[color].kind ?? 'solid';

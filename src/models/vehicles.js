@@ -103,3 +103,56 @@ export const pirateShip = {
     { text: 'The captain and two lanterns.', bricks: [['figure', 2, 11, 4, 0, 'red'], ['r1x1', 0, 11, 3, 0, 'glowY'], ['r1x1', 5, 11, 3, 0, 'glowY']] },
   ],
 };
+
+const both = (make) => [make(0), make(7)]; // the same brick on the left and right side
+
+export const streetRacer = {
+  id: 'street-racer', name: 'Street racer', level: 3, world: 'night',
+  ideas: ['Give it your own colours, stripes and racing number.', 'Swap the back wing for jet engines, then press Play.', 'Build a rival car, a garage or a race track.'],
+  steps: [
+    { text: 'Two sets of sports wheels, with a big flat plate between them.', bricks: [
+      ['carwheels', 0, 0, 0, 0, 'grey'], ['p8x8', 0, 0, 4, 0, 'black'], ['carwheels', 0, 0, 12, 0, 'grey'],
+    ] },
+    { text: 'The doors.', bricks: both((x) => ['b8x1', x, 1, 4, 1, 'grey']) },
+    { text: 'A blue stripe down each side.', bricks: [...both((x) => ['p8x1', x, 4, 4, 1, 'blue']), ...both((x) => ['p8x1', x, 5, 4, 1, 'grey'])] },
+    { text: 'The front bumper sits low, close to the road.', bricks: [
+      ['p8x2', 0, 0, 16, 0, 'blue'], ['p2x2', 0, 1, 16, 0, 'grey'], ['p4x2', 2, 1, 16, 0, 'black'], ['p2x2', 6, 1, 16, 0, 'grey'], ['p8x2', 0, 2, 16, 0, 'grey'],
+    ] },
+    { text: 'Four headlights and a black grille.', bricks: [
+      ['b8x1', 0, 3, 16, 0, 'grey'], ['lamp', 0, 3, 17, 0, 'slate'], ['lamp', 1, 3, 17, 0, 'slate'], ['b4x1', 2, 3, 17, 0, 'black'],
+      ['lamp', 6, 3, 17, 0, 'slate'], ['lamp', 7, 3, 17, 0, 'slate'],
+    ] },
+    { text: 'The back bumper.', view: 'back', bricks: [['p8x2', 0, 0, -2, 0, 'black'], ['p8x2', 0, 1, -2, 0, 'grey'], ['p8x2', 0, 2, -2, 0, 'grey']] },
+    { text: 'Four red tail lights.', view: 'back', bricks: [
+      ['b8x1', 0, 3, -1, 0, 'grey'], ['b1x1', 0, 3, -2, 0, 'glowR'], ['b1x1', 1, 3, -2, 0, 'ruby'], ['b4x1', 2, 3, -2, 0, 'slate'],
+      ['b1x1', 6, 3, -2, 0, 'ruby'], ['b1x1', 7, 3, -2, 0, 'glowR'],
+    ] },
+    { text: 'Big plates lock the whole car together.', bricks: [
+      ['p8x8', 0, 6, 2, 0, 'grey'], ['p8x8', 0, 6, 10, 0, 'grey'], ['p4x4', 0, 6, -2, 0, 'grey'], ['p4x4', 4, 6, -2, 0, 'grey'],
+    ] },
+    { text: 'Racing stripes on the bonnet.', bricks: [
+      ['t4x1', 2, 7, 14, 1, 'blue'], ['t2x1', 2, 7, 12, 1, 'blue'], ['t4x1', 5, 7, 14, 1, 'blue'], ['t2x1', 5, 7, 12, 1, 'blue'],
+      ['t4x2', 3, 7, 14, 1, 'silver'], ['t2x2', 3, 7, 12, 0, 'silver'],
+    ] },
+    { text: 'Plates on both sides of the bonnet.', bricks: [
+      ['p4x2', 0, 7, 14, 1, 'grey'], ['p2x2', 0, 7, 12, 0, 'grey'], ['p4x2', 6, 7, 14, 1, 'grey'], ['p2x2', 6, 7, 12, 0, 'grey'],
+    ] },
+    { text: 'The driver gets in.', bricks: [['driver', 4, 7, 8, 0, 'white'], ['b2x1', 4, 7, 6, 0, 'blue'], ['b2x1', 2, 7, 6, 0, 'blue']] },
+    { text: 'Dark glass all around.', bricks: [
+      ['screen', 1, 7, 9, 0, 'smoke'], ['screen', 1, 7, 2, 2, 'smoke'], ['pane', 1, 7, 5, 1, 'smoke'], ['pane', 6, 7, 5, 1, 'smoke'],
+    ] },
+    { text: 'Smooth edges under the windows, and two mirrors.', bricks: [
+      ...both((x) => ['t2x1', x, 7, 2, 1, 'grey']), ...both((x) => ['t4x1', x, 7, 4, 1, 'grey']), ...both((x) => ['p4x1', x, 7, 8, 1, 'grey']),
+      ...both((x) => ['s1x1', x, 8, 10, 0, 'grey']),
+    ] },
+    { text: 'The roof.', bricks: [['p6x6', 1, 13, 4, 0, 'grey']] },
+    { text: 'Make the roof smooth.', bricks: [4, 6, 8].flatMap((z) => [['t4x2', 1, 14, z, 0, 'grey'], ['t2x2', 5, 14, z, 0, 'grey']]) },
+    { text: 'The boot, with two posts for the wing.', view: 'back', bricks: [
+      ['b1x1', 2, 7, -1, 0, 'black'], ['b1x1', 5, 7, -1, 0, 'black'], ['b1x1', 2, 10, -1, 0, 'black'], ['b1x1', 5, 10, -1, 0, 'black'],
+      ['t4x2', 0, 7, 0, 0, 'grey'], ['t4x2', 4, 7, 0, 0, 'grey'], ['t4x1', 0, 7, -2, 0, 'grey'], ['t4x1', 4, 7, -2, 0, 'grey'],
+    ] },
+    { text: 'The huge blue wing. Now press Play!', view: 'back', bricks: [
+      ['p8x2', 0, 13, -2, 0, 'blue'], ['t4x2', 2, 14, -2, 0, 'blue'], ...both((x) => ['p2x1', x, 14, -2, 1, 'blue']), ...both((x) => ['p2x1', x, 15, -2, 1, 'blue']),
+    ] },
+  ],
+};

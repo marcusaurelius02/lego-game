@@ -94,6 +94,18 @@ function wheel(side) {
     .translate(side * 1.52, 0.6, 0);
 }
 
+// A low tyre with six silver spokes.
+function sportWheel(side, w) {
+  const tyre = lathe([[0.72, -0.4], [0.92, -0.42], [1, -0.32], [1, 0.32], [0.92, 0.42], [0.72, 0.4]], 40);
+  const spokes = Array.from({ length: 6 }, (_, i) =>
+    paint(new RoundedBoxGeometry(0.62, 0.1, 0.17, 1, 0.03).translate(0.4, 0.33, 0).rotateY((i / 6) * Math.PI * 2), '#d5d9dc'));
+  return merge([
+    paint(tyre, '#17181a'), paint(new THREE.CylinderGeometry(0.72, 0.72, 0.3, 36), '#303338'),
+    paint(lathe([[0.72, 0.24], [0.72, 0.4], [0.64, 0.38], [0.62, 0.24]], 40), '#d5d9dc'), ...spokes,
+    paint(new THREE.CylinderGeometry(0.15, 0.17, 0.2, 20).translate(0, 0.3, 0), '#d5d9dc'),
+  ]).rotateZ(-side * Math.PI / 2).translate(side * (w / 2 - 0.48), 1, 0);
+}
+
 function eyeTrim() {
   const disc = (r, z, hex, x = 0, y = 0.6) =>
     paint(new THREE.CylinderGeometry(r, r, 0.02, 32).rotateX(Math.PI / 2).translate(x, y, z), hex);
@@ -196,6 +208,39 @@ const SHAPES = {
   bigwheels: (w, d, h) => ({
     body: [box(2, h - 1.2, 2, 1.2), box(2.6, 0.4, 0.5, 1)],
     trim: [wheel(1), wheel(-1)].map((g) => g.scale(1, 2, 2)),
+  }),
+  carwheels: (w, d, h) => {
+    // Each wing is a side-on outline with a round opening for the wheel.
+    const wing = () => {
+      const s = d / 2 - GAP;
+      const points = [[-s, 0.3], [-s, h], [s, h], [s, 0.3], [1.1, 0.3]];
+      for (let i = 0; i <= 24; i++) {
+        const a = -0.55 + (i / 24) * (Math.PI + 1.1);
+        const [x, y] = [Math.cos(a) * 1.16, 1 + Math.sin(a) * 1.16];
+        if (y > 0.32) points.push([x, y]);
+      }
+      points.push([-1.1, 0.3]);
+      return extrude(points.reverse(), 1).rotateY(-Math.PI / 2);
+    };
+    return {
+      body: [box(w - 2, h - 0.3, d, 0.3), wing().translate(w / 2 - 0.5, 0, 0), wing().translate(0.5 - w / 2, 0, 0)],
+      trim: [sportWheel(1, w), sportWheel(-1, w)],
+    };
+  },
+  screen: (w, d, h) => {
+    const [back, front] = [-d / 2 + GAP, d / 2 - GAP];
+    const pane = extrude([[front - 0.3, 0], [front, 0], [back + 1, h], [back, h], [back, h - 0.2], [back + 0.86, h - 0.2]], w);
+    const side = () => extrude([[back, 0], [front - 0.3, 0], [back + 0.86, h - 0.22], [back, h - 0.22]], 0.16);
+    return { body: [pane, side().translate(0, 0, w / 2 - 0.1), side().translate(0, 0, 0.1 - w / 2)].map((g) => g.rotateY(-Math.PI / 2)) };
+  },
+  pane: (w, d, h) => ({ body: [bar(w - GAP * 2, h - 0.2, 0.22, 0, h / 2 - 0.1), box(w, 0.2, d, h - 0.2)] }),
+  driver: () => ({
+    body: [bar(1.15, 1.1, 0.66, 0, 0.55, 0), bar(0.3, 0.3, 0.95, 0.72, 0.72, 0.42), bar(0.3, 0.3, 0.95, -0.72, 0.72, 0.42)],
+    trim: [paint(ball(0.5, 0, 1.62, 0), '#e9b98f'), paint(ball(0.53).scale(1, 0.62, 1).translate(0, 1.86, -0.08), '#e3b23c'),
+      paint(ball(0.065, 0.18, 1.65, 0.46), '#1b1c1f'), paint(ball(0.065, -0.18, 1.65, 0.46), '#1b1c1f'),
+      paint(bar(0.24, 0.05, 0.05, 0, 1.43, 0.46), '#a3483c'),
+      paint(new T.TorusGeometry(0.5, 0.08, 10, 28).rotateX(-0.45).translate(0, 0.78, 0.98), '#1b1c1f'),
+      paint(ball(0.16, 0.6, 0.74, 0.92), '#e9b98f'), paint(ball(0.16, -0.6, 0.74, 0.92), '#e9b98f')],
   }),
   prop: (w, d, h) => ({
     body: [box(w, h, d)],

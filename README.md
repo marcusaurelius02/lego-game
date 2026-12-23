@@ -2,8 +2,8 @@
 
 A 3D brick building game that runs in a laptop browser.
 
-- **Build:** 74 kinds of brick in 24 colours, some clear or glowing, in five places from a playroom to the Moon. Mirror mode builds both sides at once.
-- **Designs:** 11 models, from a race car to a castle. Follow every step on screen, copy them with real bricks, or take the first half and finish it your own way.
+- **Build:** 78 kinds of brick in 27 colours, some clear or glowing, in five places from a playroom to the Moon. Mirror mode builds both sides at once.
+- **Designs:** 12 models, from a race car to a castle. Follow every step on screen, copy them with real bricks, or take the first half and finish it your own way.
 - **Challenges:** 12 open-ended missions checked while you build, an idea machine, and mystery boxes of random bricks.
 - **Play:** models with wheels drive, propellers and jets fly, rocket engines launch, and anything can be smashed and put back.
 - **My models:** save as many builds as you like.
