@@ -462,7 +462,7 @@ function showPhoto() {
 function showHelp() {
   const keys = [
     ['R', 'Turn the brick'], ['Esc', 'Let go of the brick'], ['C', 'Copy the brick you point at'],
-    ['Delete', 'Remove the brick you point at'], ['Ctrl Z', 'Undo'], ['← → ↑ ↓', 'Look around'],
+    ['Right-click', 'Remove the brick you point at (or Delete)'], ['Ctrl Z', 'Undo'], ['← → ↑ ↓', 'Look around'],
     ['+ −', 'Closer or further'], ['Space', 'Look at my build'], ['B  P  X', 'Build, paint, remove'],
     ['F', 'Mirror on or off'], ['G', 'Copy the whole model you point at'],
   ];
@@ -472,6 +472,7 @@ function showHelp() {
       <li>Click a brick in the tray. It follows your mouse.</li>
       <li>Click the table to snap it down. Keep clicking to add more.</li>
       <li>Click or drag any brick on the table to move it. Bricks on top come too.</li>
+      <li>Right-click a brick to remove it.</li>
       <li>Drag an empty part of the table to look around. Scroll to zoom.</li>
     </ol>
     <dl>${keys.map(([k, what]) => `<div><dt>${k}</dt><dd>${what}</dd></div>`).join('')}</dl>
@@ -547,6 +548,6 @@ function render() {
 
 game.onChange = render;
 render();
-hint('Click a brick, then click the table to snap it down.');
+hint('Click a brick, then click the table to snap it down. Right-click a brick to remove it.');
 
 if (import.meta.env.DEV) window.brickTable = { game, stage, rig };
