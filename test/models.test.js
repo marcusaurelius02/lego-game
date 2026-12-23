@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MODELS } from '../src/models/index.js';
+import { COLORS, PARTS } from '../src/parts.js';
 import { World } from '../src/world.js';
 
 for (const model of MODELS) {
@@ -9,6 +10,7 @@ for (const model of MODELS) {
     model.steps.forEach((step, i) => {
       assert.ok(step.text.length > 0);
       for (const b of step.bricks) {
+        assert.ok(PARTS[b.type] && COLORS[b.color], `step ${i + 1}: ${b.type} ${b.color} is not in the tray`);
         assert.ok(world.fits(b), `step ${i + 1}: ${b.type} overlaps something`);
         const below = [...world.neighbours(b)].some((id) => world.bricks.get(id).y < b.y);
         assert.ok(b.y === 0 || below, `step ${i + 1}: ${b.type} has no stud under it`);
@@ -17,3 +19,8 @@ for (const model of MODELS) {
     });
   });
 }
+
+test('models are all different and have ideas to go further', () => {
+  assert.equal(new Set(MODELS.map((m) => m.id)).size, MODELS.length);
+  for (const m of MODELS) assert.ok(m.ideas.length === 3 && m.level >= 1 && m.level <= 3, m.name);
+});

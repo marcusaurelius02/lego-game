@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Brick Table</title>
-<meta name="claude:search" content="A 3D brick building game for the browser. Build freely by snapping plastic bricks on to a baseplate, or follow step-by-step instructions to build a stegosaurus on screen or with real bricks. Realistic toy bricks on a wooden table, with a tray of parts and colours.">
+<meta name="claude:search" content="A 3D brick building game for the browser. Build freely with 74 kinds of toy brick in five places such as the Moon or an ocean, follow step-by-step designs such as a dragon, castle or rocket, or try creative challenges and mystery boxes. Then press Play to drive, fly, launch or smash what you built.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c4141b' d='M2 11h4V6h8v5h4V6h8v5h4v16H2z'/%3E%3C/svg%3E">
 </head>
@@ -12,14 +12,22 @@
 
 <header>
   <nav class="modes" aria-label="Mode">
-    <button id="mode-free" aria-pressed="true">Free build</button>
-    <button id="mode-guide" aria-pressed="false">Follow the steps</button>
+    <button id="mode-free" aria-pressed="true">Build</button>
+    <button id="mode-guide" aria-pressed="false">Designs</button>
+    <button id="mode-missions">Challenges</button>
+    <button id="mode-play" aria-pressed="false">Play</button>
   </nav>
   <div class="bar" id="actions"></div>
 </header>
 
 <div class="bar tall" id="tools" role="toolbar" aria-label="Tools"></div>
 <div class="bar tall" id="lens" role="toolbar" aria-label="Camera"></div>
+<aside id="mission" hidden>
+  <strong id="mission-name"></strong>
+  <p id="mission-text"></p>
+  <ul id="mission-rules"></ul>
+  <button id="mission-stop">Stop this challenge</button>
+</aside>
 <p id="hint" role="status"></p>
 
 <footer id="dock">
@@ -27,6 +35,11 @@
     <div id="colors" role="group" aria-label="Colours"></div>
     <div class="shelf">
       <div id="tabs" role="group" aria-label="Kinds of brick"></div>
+      <div id="box-label" hidden>
+        <strong>Mystery box</strong>
+        <p id="box-left"></p>
+        <button id="box-close">Use all bricks</button>
+      </div>
       <div id="tray" class="tray"></div>
     </div>
   </section>
@@ -40,6 +53,16 @@
     <div id="guide-nav">
       <button id="guide-back">Back</button>
       <button id="guide-next" class="go">Next step</button>
+    </div>
+  </section>
+  <section id="play-dock" hidden>
+    <div id="play-text"><strong id="play-title"></strong><p id="play-caption"></p></div>
+    <div id="pad"></div>
+    <div id="play-buttons">
+      <button id="play-next">Next vehicle</button>
+      <button id="play-boom">Blow it up</button>
+      <button id="play-back">Put it back</button>
+      <button id="play-stop" class="go">Stop playing</button>
     </div>
   </section>
 </footer>

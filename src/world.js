@@ -1,6 +1,6 @@
 // The building rules: which bricks are where, what fits, and what is clipped
 // to what. Positions are whole studs (x, z) and whole plates (y).
-import { PARTS, COLORS, PLATE, BRICK, footprint, studCells, turn } from './parts.js';
+import { PARTS, COLORS, PLATE, BRICK, footprint, partCells, turn } from './parts.js';
 
 export const SIZE = 32; // studs along each side of the baseplate
 export const MAX_HEIGHT = 40 * BRICK;
@@ -13,6 +13,7 @@ export class World {
   bricks = new Map();
   #cells = new Map(); // cell -> brick id
   #studs = new Set(); // cells that hold a stud poking up from the brick below
+  #feet = new Set(); // cells whose underside can clip on to a stud
   #nextId = 1;
 
   add({ type, x, y, z, rot = 0, color, id = this.#nextId }) {
@@ -21,6 +22,7 @@ export class World {
     this.bricks.set(id, brick);
     this.#eachCell(brick, (k) => this.#cells.set(k, id));
     this.#eachStud(brick, (k) => this.#studs.add(k));
+    this.#eachFoot(brick, (k) => this.#feet.add(k));
     return brick;
   }
 
@@ -30,6 +32,7 @@ export class World {
     this.bricks.delete(id);
     this.#eachCell(brick, (k) => this.#cells.delete(k));
     this.#eachStud(brick, (k) => this.#studs.delete(k));
+    this.#eachFoot(brick, (k) => this.#feet.delete(k));
     return brick;
   }
 
@@ -37,16 +40,20 @@ export class World {
     this.bricks.clear();
     this.#cells.clear();
     this.#studs.clear();
+    this.#feet.clear();
   }
 
   #eachCell({ type, x, y, z, rot }, fn) {
-    const [w, d] = footprint(type, rot);
-    for (let j = 0; j < PARTS[type].h; j++)
-      for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) fn(key(x + i, y + j, z + k));
+    const solid = partCells(type, rot, 'solid');
+    for (let j = 0; j < PARTS[type].h; j++) for (const [i, k] of solid) fn(key(x + i, y + j, z + k));
   }
 
   #eachStud({ type, x, y, z, rot }, fn) {
-    for (const [i, k] of studCells(type, rot)) fn(key(x + i, y + PARTS[type].h, z + k));
+    for (const [i, k] of partCells(type, rot, 'studs')) fn(key(x + i, y + PARTS[type].h, z + k));
+  }
+
+  #eachFoot({ type, x, y, z, rot }, fn) {
+    for (const [i, k] of partCells(type, rot, 'feet')) fn(key(x + i, y, z + k));
   }
 
   /** Is the brick on the baseplate and clear of every other brick? */
@@ -61,14 +68,9 @@ export class World {
 
   /** Ids of the bricks this one is clipped to, above and below. */
   neighbours(brick) {
-    const { type, x, y, z, rot } = brick;
     const found = new Set();
-    const [w, d] = footprint(type, rot);
-    if (y > 0)
-      for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) {
-        if (this.#studs.has(key(x + i, y, z + k))) found.add(this.#cells.get(key(x + i, y - 1, z + k)));
-      }
-    this.#eachStud(brick, (k) => { if (this.#cells.has(k)) found.add(this.#cells.get(k)); });
+    if (brick.y > 0) this.#eachFoot(brick, (k) => { if (this.#studs.has(k)) found.add(this.#cells.get(k - SIZE * SIZE)); });
+    this.#eachStud(brick, (k) => { if (this.#feet.has(k)) found.add(this.#cells.get(k)); });
     return found;
   }
 
@@ -95,6 +97,36 @@ export class World {
     }
     // Loose bricks elsewhere never exist, so everything unsafe hangs off this one.
     return [id, ...[...this.bricks.keys()].filter((k) => k !== id && !safe.has(k))];
+  }
+
+  /** Ids of bricks that nothing holds up any more. */
+  loose() {
+    const safe = new Set();
+    const queue = [...this.bricks.values()].filter((b) => b.y === 0);
+    queue.forEach((b) => safe.add(b.id));
+    while (queue.length) {
+      for (const n of this.neighbours(queue.pop())) {
+        if (safe.has(n)) continue;
+        safe.add(n);
+        queue.push(this.bricks.get(n));
+      }
+    }
+    return [...this.bricks.keys()].filter((id) => !safe.has(id));
+  }
+
+  /** Separate models: lists of bricks that are clipped together. */
+  structures() {
+    const left = new Set(this.bricks.keys());
+    const list = [];
+    for (const start of this.bricks.keys()) {
+      if (!left.delete(start)) continue;
+      const group = [start];
+      for (let i = 0; i < group.length; i++) {
+        for (const n of this.neighbours(this.bricks.get(group[i]))) if (left.delete(n)) group.push(n);
+      }
+      list.push(group.map((id) => this.bricks.get(id)));
+    }
+    return list;
   }
 
   /** Height, in plates, of the tallest brick. */

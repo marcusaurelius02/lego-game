@@ -2,8 +2,11 @@
 
 A 3D brick building game that runs in a laptop browser.
 
-- **Free build:** pick bricks from the tray, snap them together, repaint them, move them, and take a photo.
-- **Follow the steps:** build a stegosaurus in 16 steps, on the screen or with real bricks.
+- **Build:** 74 kinds of brick in 24 colours, some clear or glowing, in five places from a playroom to the Moon. Mirror mode builds both sides at once.
+- **Designs:** 11 models, from a race car to a castle. Follow every step on screen, copy them with real bricks, or take the first half and finish it your own way.
+- **Challenges:** 12 open-ended missions checked while you build, an idea machine, and mystery boxes of random bricks.
+- **Play:** models with wheels drive, propellers and jets fly, rocket engines launch, and anything can be smashed and put back.
+- **My models:** save as many builds as you like.
 
 Builds are saved in the browser on the computer you play on.
 
@@ -29,8 +32,12 @@ npm run build    # make dist/index.html
 | Turn the brick | `R` |
 | Let go of it | `Esc` |
 | Copy or remove the brick you point at | `C`, `Delete` |
+| Copy a whole model | `G` |
+| Mirror on or off | `F` |
 | Undo, redo | `Ctrl Z`, `Ctrl Y` |
 | Look around, zoom | Drag the table, scroll, or arrow keys and `+` `-` |
+| Drive, fly or launch in Play | Arrow keys, `Space` to rise, `Shift` to sink |
+| Throw a ball in Play | Click |
 
 ## How the code is laid out
 
@@ -41,6 +48,9 @@ npm run build    # make dist/index.html
 | `src/geometry.js` | The 3D shape of each brick |
 | `src/stage.js` | Lights, shadows and drawing |
 | `src/game.js` | Mouse and keyboard, undo, saving, guides |
+| `src/play.js` | Driving, flying and smashing |
+| `src/challenges.js` | Missions, ideas and mystery boxes |
+| `src/worlds.js` | The five places |
 | `src/main.js` | Buttons, tray and dialogs |
 | `src/models/` | Step-by-step models |
 

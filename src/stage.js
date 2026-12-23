@@ -8,19 +8,27 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { COLORS, PARTS, PLATE, footprint } from './parts.js';
+import { COLORS, PARTS, PLATE, footprint, kindOf } from './parts.js';
 import { SIZE } from './world.js';
 import { partGeometry, studGeometry } from './geometry.js';
-import { woodTexture } from './wood.js';
+import { groundMaterial, skyTexture } from './ground.js';
+import { Particles } from './particles.js';
+import { WORLDS } from './worlds.js';
 
 const HALF = SIZE / 2;
 const REFINE = 64; // frames averaged once the picture is still
 const DROP_MS = 130;
 
-export const solidMaterial = () => new THREE.MeshStandardMaterial({ roughness: 0.2, envMapIntensity: 1 });
-export const clearMaterial = () => new THREE.MeshStandardMaterial({
-  roughness: 0.06, transparent: true, opacity: 0.5, envMapIntensity: 1.6,
-});
+const LAMPS = 4; // how many glowing bricks light up what is around them
+
+export function material(kind) {
+  if (kind === 'clear') return new THREE.MeshStandardMaterial({ roughness: 0.06, transparent: true, opacity: 0.5, envMapIntensity: 1.6 });
+  if (kind === 'glow') return new THREE.MeshBasicMaterial();
+  return new THREE.MeshStandardMaterial({ roughness: 0.2 });
+}
+/** Glowing colours are brighter than white paper, so they still shine by day. */
+export const brickColor = (color, out = new THREE.Color()) =>
+  out.set(COLORS[color].hex).multiplyScalar(kindOf(color) === 'glow' ? 1.7 : 1);
 export const trimMaterial = () => new THREE.MeshStandardMaterial({ roughness: 0.42, vertexColors: true });
 
 /** Where the centre of a part's base sits in the scene. */
@@ -36,6 +44,14 @@ export function environment(renderer) {
   return texture;
 }
 
+// Turn a part's moving half about its own axle.
+const axle = new THREE.Matrix4();
+function spin(matrix, { axis, y }, angle) {
+  matrix.multiply(axle.makeTranslation(0, y, 0));
+  matrix.multiply(axis === 'x' ? axle.makeRotationX(angle) : axis === 'y' ? axle.makeRotationY(angle) : axle.makeRotationZ(angle));
+  matrix.multiply(axle.makeTranslation(0, -y, 0));
+}
+
 export class Stage {
   #dirty = true;
   #samples = 0;
@@ -44,6 +60,7 @@ export class Stage {
   #slow = 0;
   #last = 0;
   quality = 2;
+  focus = new THREE.Vector3(); // what the shadows are centred on
   onFrame = () => false; // called each frame; return true to keep drawing
 
   constructor(canvas, rig) {
@@ -54,19 +71,22 @@ export class Stage {
     this.renderer.toneMappingExposure = 1.05;
 
     const scene = this.scene = new THREE.Scene();
-    scene.background = new THREE.Color('#d9c7ae');
     scene.fog = new THREE.Fog('#d9c7ae', 60, 150);
     scene.environment = environment(this.renderer);
-    scene.environmentIntensity = 0.34;
 
     this.sun = this.#light('#fff1dc', 2.7, [-19, 25, 9]);
     this.sky = this.#light('#e6f0ff', 1.05, [10, 34, 8]);
+    this.lamps = Array.from({ length: LAMPS }, () => new THREE.PointLight('#ffffff', 0, 14, 1.6));
+    scene.add(...this.lamps);
     this.#table();
+    this.fx = new Particles(scene);
+    this.setWorld('room');
 
-    this.materials = { solid: solidMaterial(), clear: clearMaterial(), trim: trimMaterial() };
+    this.materials = { solid: material('solid'), clear: material('clear'), glow: material('glow'), trim: trimMaterial() };
     this.held = new THREE.Group();
     this.ghosts = new THREE.Group();
-    scene.add(this.held, this.ghosts);
+    this.twin = new THREE.Group(); // mirror image of the ghost
+    scene.add(this.held, this.ghosts, this.twin);
     this.#pipeline();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.resize();
@@ -82,21 +102,20 @@ export class Stage {
     Object.assign(light.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 95 });
     light.shadow.normalBias = 0.025;
     light.shadow.bias = -0.0004;
-    this.scene.add(light);
+    this.scene.add(light, light.target);
     return light;
   }
 
   #table() {
-    const wood = woodTexture();
-    wood.anisotropy = 8;
-    const table = new THREE.Mesh(
-      new THREE.PlaneGeometry(320, 320).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ map: wood, roughness: 0.5, envMapIntensity: 0.6 }),
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(320, 320).rotateX(-Math.PI / 2));
+    ground.position.y = -0.36;
+    ground.receiveShadow = true;
+    this.ground = ground;
+    this.dome = new THREE.Mesh(
+      new THREE.SphereGeometry(170, 48, 32),
+      new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false }),
     );
-    table.position.y = -0.36;
-    table.receiveShadow = true;
-
-    const plastic = new THREE.MeshStandardMaterial({ color: '#2f8f46', roughness: 0.3 });
+    const plastic = this.plate = new THREE.MeshStandardMaterial({ color: '#2f8f46', roughness: 0.3 });
     const base = new THREE.Mesh(new RoundedBoxGeometry(SIZE, 0.36, SIZE, 3, 0.12).translate(0, -0.18, 0), plastic);
     base.castShadow = base.receiveShadow = true;
     const studs = new THREE.InstancedMesh(studGeometry(16), plastic, SIZE * SIZE);
@@ -105,7 +124,31 @@ export class Stage {
       studs.setMatrixAt(i, m.makeTranslation((i % SIZE) + 0.5 - HALF, 0, Math.floor(i / SIZE) + 0.5 - HALF));
     }
     studs.castShadow = studs.receiveShadow = true;
-    this.scene.add(table, base, studs);
+    // The line you see when mirror building is on.
+    this.mirrorLine = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.3, SIZE), new THREE.MeshBasicMaterial({ color: '#fff7c9', transparent: true, opacity: 0.85 }),
+    );
+    this.mirrorLine.position.y = 0.1;
+    this.mirrorLine.visible = false;
+    this.scene.add(ground, this.dome, base, studs, this.mirrorLine);
+  }
+
+  setWorld(id) {
+    const world = WORLDS[id] ?? WORLDS.room;
+    this.world = world;
+    this.ground.material = groundMaterial(world.ground);
+    this.dome.material.map?.dispose();
+    this.dome.material.map = skyTexture(world);
+    this.dome.material.needsUpdate = true;
+    this.scene.fog.color.set(world.sky[1]);
+    this.plate.color.set(world.plate);
+    this.sun.color.set(world.sun[0]);
+    this.sun.intensity = world.sun[1];
+    this.sky.color.set(world.fill[0]);
+    this.sky.intensity = world.fill[1];
+    this.scene.environmentIntensity = world.env;
+    if (this.bricks) this.#fill();
+    this.draw();
   }
 
   #pipeline() {
@@ -167,11 +210,14 @@ export class Stage {
     this.#fill();
   }
 
+  /** Redraw the same bricks, after `poses` or `spins` changed. */
+  repose() { this.#fill(); }
+
   #fill() {
     const now = performance.now();
     const groups = new Map();
     for (const b of this.bricks ?? []) {
-      const k = `${b.type}|${COLORS[b.color].clear ? 'clear' : 'solid'}`;
+      const k = `${b.type}|${kindOf(b.color)}`;
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(b);
     }
@@ -187,11 +233,18 @@ export class Stage {
         else this.#drops.delete(b.id);
         obj.rotation.y = b.rot * Math.PI / 2;
         obj.updateMatrix();
-        color.set(COLORS[b.color].hex);
+        const pose = this.poses?.get(b.id);
+        if (pose) obj.matrix.copy(pose);
+        brickColor(b.color, color);
         const mark = this.tint(b);
         if (mark) color.lerp(new THREE.Color(mark.color), mark.amount);
-        for (const mesh of batch) mesh.setMatrixAt(i, obj.matrix);
+        batch[0].setMatrixAt(i, obj.matrix);
         batch[0].setColorAt(i, color);
+        if (batch[1]) {
+          const angle = this.spins?.get(b.id);
+          if (angle) spin(obj.matrix, PARTS[b.type].spin, angle);
+          batch[1].setMatrixAt(i, obj.matrix);
+        }
       });
       for (const mesh of batch) {
         mesh.count = list.length;
@@ -199,7 +252,25 @@ export class Stage {
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     }
+    this.#lightUp();
     this.draw();
+  }
+
+  // Let a few glowing bricks, spread out, light their surroundings.
+  #lightUp() {
+    const chosen = [];
+    for (const b of this.bricks ?? []) {
+      if (chosen.length === LAMPS) break;
+      if (kindOf(b.color) !== 'glow') continue;
+      const at = partPosition(b);
+      if (this.poses?.has(b.id)) at.setFromMatrixPosition(this.poses.get(b.id));
+      at.y += PARTS[b.type].h * PLATE + 0.4;
+      if (chosen.every((c) => c.at.distanceTo(at) > 5)) chosen.push({ at, color: COLORS[b.color].hex });
+    }
+    this.lamps.forEach((lamp, i) => {
+      lamp.intensity = chosen[i] ? (this.world.dark ? 34 : 8) : 0;
+      if (chosen[i]) { lamp.position.copy(chosen[i].at); lamp.color.set(chosen[i].color); }
+    });
   }
 
   #batch(k, count) {
@@ -233,24 +304,23 @@ export class Stage {
     const from = origin ?? partPosition(bricks[0]);
     for (const b of bricks) {
       const { body, trim } = partGeometry(b.type);
-      const look = COLORS[b.color];
-      const material = look.clear ? clearMaterial() : solidMaterial();
-      material.color.set(look.hex);
-      const meshes = [new THREE.Mesh(body, material)];
+      const paint = material(glow ? 'solid' : kindOf(b.color));
+      brickColor(b.color, paint.color);
+      const meshes = [new THREE.Mesh(body, paint)];
       if (trim) meshes.push(new THREE.Mesh(trim, trimMaterial()));
       for (const mesh of meshes) {
         partPosition(b, mesh.position).sub(from);
         mesh.rotation.y = b.rot * Math.PI / 2;
         mesh.castShadow = opacity === 1;
         mesh.receiveShadow = true;
-        if (opacity < 1) Object.assign(mesh.material, { transparent: true, opacity, depthWrite: false });
+        if (opacity < 1) Object.assign(mesh.material, { transparent: true, opacity: opacity * mesh.material.opacity, depthWrite: false });
         group.add(mesh);
       }
       if (glow) {
         // An empty spot in a guide: pale, lit from within, with a crisp outline.
-        material.color.lerp(new THREE.Color('#ffffff'), 0.35);
-        material.emissive.set('#fff3b0');
-        material.emissiveIntensity = 0.5;
+        paint.color.lerp(new THREE.Color('#ffffff'), 0.35);
+        paint.emissive.set('#fff3b0');
+        paint.emissiveIntensity = 0.5;
         const [w, d] = [PARTS[b.type].w, PARTS[b.type].d];
         const h = PARTS[b.type].h * PLATE;
         const box = new THREE.BoxGeometry(w + 0.04, h + 0.04, d + 0.04).translate(0, h / 2, 0);
@@ -287,15 +357,17 @@ export class Stage {
     const n = this.#samples++;
     const { camera } = this.rig;
     const { width, height } = this.frame;
+    const { focus } = this;
     const spread = (light, u, v, disc) => {
       const { home } = light.userData;
-      if (n === 0) return light.position.copy(home);
+      light.target.position.copy(focus);
+      if (n === 0) return light.position.copy(home).add(focus);
       const r = Math.sqrt(u);
       const a = v * Math.PI * 2;
       if (disc) light.position.set(home.x + Math.cos(a) * r * disc, home.y, home.z + Math.sin(a) * r * disc);
       // The sky light comes from the whole dome, weighted towards straight up.
       else light.position.set(Math.cos(a) * r, Math.sqrt(1 - u * 0.94), Math.sin(a) * r).multiplyScalar(38);
-      return light.position;
+      return light.position.add(focus);
     };
     // A low-discrepancy sequence covers the lights evenly with few frames.
     const h = (k) => (0.5 + n * k) % 1;
@@ -326,6 +398,7 @@ export class Stage {
     if (this.paused) return;
     if (this.rig.update(dt)) this.#dirty = true;
     if (this.onFrame(dt, t)) this.#dirty = true;
+    if (this.fx.update(dt)) this.#dirty = true;
     if (this.#drops.size) this.#fill();
     if (this.#dirty) {
       this.#dirty = false;

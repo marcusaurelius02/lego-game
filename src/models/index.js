@@ -1,4 +1,7 @@
 import stegosaurus from './stegosaurus.js';
+import { castle, cottage } from './buildings.js';
+import { dragon, robot } from './characters.js';
+import { helicopter, monsterTruck, pirateShip, raceCar, rocket, starfighter } from './vehicles.js';
 import { PARTS, footprint } from '../parts.js';
 import { SIZE } from '../world.js';
 
@@ -18,6 +21,7 @@ export function prepare(model) {
     bricks: s.bricks.map(toBrick).map((b) => ({ ...b, x: b.x + dx, z: b.z + dz })),
   }));
   return {
+    theta: -0.6,
     ...model,
     steps,
     count: all.length,
@@ -26,4 +30,6 @@ export function prepare(model) {
   };
 }
 
-export const MODELS = [stegosaurus].map(prepare);
+export const MODELS = [
+  stegosaurus, raceCar, monsterTruck, helicopter, starfighter, robot, rocket, dragon, pirateShip, cottage, castle,
+].map(prepare);

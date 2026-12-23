@@ -1,15 +1,18 @@
 // Turns mouse, touch and keyboard input into building. The page around it
 // listens to `onChange` and draws the buttons.
 import * as THREE from 'three';
-import { PARTS, footprint } from './parts.js';
+import { PARTS, PLATE, footprint, reflect } from './parts.js';
 import { World, SIZE, moveTo, turnGroup } from './world.js';
 import { partPosition } from './stage.js';
+import { Play } from './play.js';
+import { CHALLENGES, facts, makeBox } from './challenges.js';
+import { WORLDS } from './worlds.js';
+import * as store from './store.js';
 import * as sound from './sound.js';
 
 const HOVER = 0.5; // how high a held brick floats above its spot
 const DRAG_PX = 5;
-const GUIDE_SNAP_PX = 110;
-const SAVE_KEY = 'brick-table.free';
+const GUIDE_SNAP_PX = 80;
 const HALF = SIZE / 2;
 
 const STARTER = [
@@ -28,6 +31,13 @@ export class Game {
   onChange = () => {};
   onGuideDone = () => {};
   onHint = () => {};
+  onChallengeDone = () => {};
+
+  play = null; // the running Play, while models are alive
+  mirror = false;
+  scenery = 'room';
+  challenge = null; // the mission being tried
+  box = null; // mystery box: { type: { color, count } }
 
   #undo = [];
   #redo = [];
@@ -42,7 +52,11 @@ export class Game {
   constructor(stage) {
     this.stage = stage;
     this.canvas = stage.renderer.domElement;
-    this.free.load(this.#stored() ?? STARTER);
+    this.free.load(store.read('free') ?? STARTER);
+    this.setScenery(store.read('scenery') ?? 'room');
+    const saved = store.read('challenge');
+    this.challenge = CHALLENGES.find((c) => c.id === saved?.id) ?? (saved?.name ? saved : null);
+    this.box = store.read('box');
     stage.onFrame = (dt, t) => this.#animate(dt, t);
     this.#listen();
     this.refresh();
@@ -50,18 +64,42 @@ export class Game {
 
   // ---- saving -------------------------------------------------------------
 
-  #stored() {
-    try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; }
+  #store() {
+    store.write('free', this.free.save());
   }
 
-  #store() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.free.save())); } catch { /* storage is off */ }
+  setScenery(id) {
+    this.scenery = Object.hasOwn(WORLDS, id) ? id : 'room';
+    store.write('scenery', this.scenery);
+    this.stage.setWorld(this.scenery);
+    this.onChange();
+  }
+
+  /** Keep a copy of the table under a name. Returns false if storage is full or off. */
+  saveAs(name) {
+    const list = store.read('gallery') ?? [];
+    list.unshift({ id: Date.now().toString(36), name, scenery: this.scenery, bricks: this.free.save() });
+    return store.write('gallery', list);
+  }
+
+  /** Replace the table with saved bricks. Undo brings the old table back. */
+  open(bricks, scenery) {
+    this.stopPlay();
+    this.leaveGuide();
+    this.putAway();
+    const before = this.free.save();
+    this.free.load(bricks);
+    if (before.length) this.#commit(before);
+    else this.#store();
+    if (scenery) this.setScenery(scenery);
+    this.setBox(null);
+    this.lookAtBuild();
   }
 
   // ---- history --------------------------------------------------------------
 
-  get canUndo() { return !this.guide && this.#undo.length > 0; }
-  get canRedo() { return !this.guide && this.#redo.length > 0; }
+  get canUndo() { return !this.guide && !this.play && this.#undo.length > 0; }
+  get canRedo() { return !this.guide && !this.play && this.#redo.length > 0; }
 
   #commit(before) {
     this.#undo.push(before);
@@ -74,7 +112,7 @@ export class Game {
   redo() { this.#travel(this.#redo, this.#undo); }
 
   #travel(from, to) {
-    if (this.guide) return;
+    if (this.guide || this.play) return;
     if (this.held) return this.putAway(); // the first undo lets go of what is held
     if (!from.length) return;
     to.push(this.free.save());
@@ -85,6 +123,7 @@ export class Game {
   }
 
   clearTable() {
+    if (this.play) return;
     this.putAway();
     if (!this.free.bricks.size) return;
     const before = this.free.save();
@@ -98,7 +137,9 @@ export class Game {
 
   /** Pick a new brick out of the tray. */
   take(type, color = this.color) {
+    if (this.play) return;
     this.putAway();
+    if (this.box && !this.guide && !this.leftInBox(type)) { sound.nope(); return; }
     this.tool = 'build';
     this.#hold({ bricks: [{ type, color, x: 0, y: 0, z: 0, rot: this.#turned % 4 }], source: 'tray' });
     sound.lift();
@@ -126,6 +167,7 @@ export class Game {
     this.stage.fillGroup(this.stage.held, this.held?.bricks ?? []);
     this.stage.fillGroup(this.stage.ghosts, []);
     if (this.held && !this.guide) this.stage.fillGroup(this.stage.ghosts, this.held.bricks, { opacity: 0.38 });
+    this.stage.fillGroup(this.stage.twin, []);
     this.stage.held.rotation.y = 0;
   }
 
@@ -159,16 +201,33 @@ export class Game {
     if (this.guide) return this.#placeInGuide(spot);
     const before = this.held.before ?? this.world.save();
     const added = spot.bricks.map((b) => this.world.add(b));
+    for (const b of this.#twins(spot.bricks)) if (this.world.canPlace([b])) added.push(this.world.add(b));
     added.forEach((b) => this.stage.drop(b.id));
     const [w, d] = footprint(added[0].type);
     sound.snap(w * d * added.length);
     this.#commit(before);
-    if (keep && this.held.source === 'tray') {
+    const { type } = this.held.bricks[0];
+    if (keep && this.held.source === 'tray' && (!this.box || this.leftInBox(type))) {
       this.held.bricks = this.held.bricks.map(strip);
       this.#aim();
       this.refresh();
     } else this.#drop();
     return true;
+  }
+
+  // The mirror images of bricks about to be placed.
+  #twins(bricks) {
+    if (!this.mirror || this.guide || this.held?.source !== 'tray') return [];
+    return bricks.map(({ id, ...b }) => reflect(b, HALF)).sort((a, b) => a.y - b.y);
+  }
+
+  toggleMirror() {
+    if (this.guide || this.play) return;
+    this.mirror = !this.mirror;
+    this.stage.mirrorLine.visible = this.mirror;
+    sound.brush();
+    if (this.held) this.#aim();
+    this.refresh();
   }
 
   turn() {
@@ -199,12 +258,24 @@ export class Game {
 
   /** Pick up a copy of the brick under the pointer. */
   copy() {
-    if (this.guide || this.held) return;
+    if (this.guide || this.held || this.play) return;
     const brick = this.world.bricks.get(this.#hit()?.id);
     if (!brick) return;
     this.#turned = brick.rot;
     this.color = brick.color;
     this.take(brick.type, brick.color);
+  }
+
+  /** Pick up a copy of the whole model under the pointer. */
+  copyModel() {
+    if (this.guide || this.held || this.play || this.box) return;
+    const id = this.#hit()?.id;
+    const model = this.world.structures().find((s) => s.some((b) => b.id === id));
+    if (!model) return;
+    this.tool = 'build';
+    const bricks = model.map(strip).sort((a, b) => a.y - b.y);
+    this.#hold({ bricks, source: 'tray', copy: true });
+    sound.lift();
   }
 
   // ---- pointing -------------------------------------------------------------
@@ -224,6 +295,7 @@ export class Game {
     const hit = this.held && this.#hit();
     held.visible = Boolean(hit);
     if (!this.guide) ghosts.visible = false;
+    this.stage.twin.visible = false;
     this.stage.draw();
     if (!hit) { this.#spot = null; return; }
 
@@ -235,11 +307,24 @@ export class Game {
     if (!this.guide) {
       ghosts.position.copy(this.#goal);
       ghosts.visible = this.#spot.ok;
+      const twins = this.#spot.ok ? this.#twins(this.#spot.bricks) : [];
+      if (twins.length) {
+        const { twin } = this.stage;
+        const [first] = twins;
+        const look = twins.map((b) => [b.type, b.rot, b.color, b.x - first.x, b.y - first.y, b.z - first.z]).join();
+        if (twin.userData.look !== look || !twin.children.length) {
+          twin.userData.look = look;
+          this.stage.fillGroup(twin, twins, { opacity: 0.45 });
+        }
+        partPosition(first, twin.position);
+        twin.visible = true;
+      }
     }
     this.#goal.y += this.#spot?.ok ? HOVER : HOVER * 2;
   }
 
   #animate(dt, t) {
+    if (this.play) return this.play.update(dt);
     let busy = false;
     const { held, ghosts } = this.stage;
     if (held.visible) {
@@ -263,11 +348,11 @@ export class Game {
 
   #hoverAt() {
     const next = new Set();
-    if (!this.held && !this.guide) {
+    if (!this.held && !this.guide && !this.play) {
       const id = this.#hit()?.id;
       if (id != null) (this.tool === 'paint' ? [id] : this.world.liftedWith(id)).forEach((i) => next.add(i));
     }
-    this.canvas.style.cursor = next.size ? 'pointer' : this.held ? 'none' : 'grab';
+    this.canvas.style.cursor = next.size ? 'pointer' : this.held ? 'none' : this.play ? 'crosshair' : 'grab';
     if (next.size === this.#hover.size && [...next].every((i) => this.#hover.has(i))) return;
     this.#hover = next;
     this.#paintBricks();
@@ -280,7 +365,7 @@ export class Game {
       if (this.#press) return this.#pinchStart(e);
       this.#point(e);
       const act = e.button === 0 && !e.shiftKey;
-      const id = act && !this.held && !this.guide && this.tool === 'build' ? this.#hit()?.id : null;
+      const id = act && !this.held && !this.guide && !this.play && this.tool === 'build' ? this.#hit()?.id : null;
       this.#press = {
         pointer: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY,
         act, id, pan: e.shiftKey || e.button === 1, moved: false, carrying: false,
@@ -356,6 +441,7 @@ export class Game {
   /** A tray button was pressed; the brick follows until the button is released. */
   pressTray(e, type, color) {
     if (e.button !== 0) return;
+    if (this.box && !this.guide && !this.leftInBox(type)) { sound.nope(); return; }
     e.target.releasePointerCapture?.(e.pointerId);
     this.#pointer = null;
     this.take(type, color);
@@ -390,6 +476,11 @@ export class Game {
   }
 
   #click() {
+    if (this.play) {
+      this.#hit(); // points the ray
+      this.play.throwBall(this.#ray.ray);
+      return;
+    }
     if (this.held) {
       this.#aim();
       this.#place({ keep: true });
@@ -411,6 +502,7 @@ export class Game {
 
   /** Throw away the held brick, or the one under the pointer. */
   removeAt() {
+    if (this.play) return;
     if (this.guide) return this.putAway();
     if (this.held) return this.discard();
     const id = this.#hit()?.id;
@@ -427,7 +519,10 @@ export class Game {
   // ---- step-by-step guides -----------------------------------------------------
 
   startGuide(model, how) {
+    this.stopPlay();
     this.putAway();
+    this.stage.setWorld(model.world);
+    this.stage.mirrorLine.visible = false;
     this.tool = 'build';
     this.world = new World();
     this.guide = { model, how, step: 0, todo: [], pulseUntil: 0 };
@@ -439,6 +534,8 @@ export class Game {
     this.held = null;
     this.guide = null;
     this.world = this.free;
+    this.stage.setWorld(this.scenery);
+    this.stage.mirrorLine.visible = this.mirror;
     this.#rebuildHeld();
     this.stage.ghosts.position.set(0, 0, 0);
     this.refresh();
@@ -504,10 +601,14 @@ export class Game {
     let best = null;
     for (const b of this.guide.todo) {
       if (b.type !== held.type || b.color !== held.color) continue;
-      const p = partPosition(b);
-      p.y += 0.6;
-      p.project(this.stage.rig.camera);
-      const gap = Math.hypot((p.x + 1) / 2 * box.width - this.#pointer.x, (1 - p.y) / 2 * box.height - this.#pointer.y);
+      // Any part of the empty spot counts, so long bricks can be held by either end.
+      const [w, d] = footprint(b.type, b.rot);
+      const p = new THREE.Vector3();
+      let gap = Infinity;
+      for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) {
+        p.set(b.x + i + 0.5 - HALF, b.y * PLATE + 0.6, b.z + k + 0.5 - HALF).project(this.stage.rig.camera);
+        gap = Math.min(gap, Math.hypot((p.x + 1) / 2 * box.width - this.#pointer.x, (1 - p.y) / 2 * box.height - this.#pointer.y));
+      }
       if (gap < GUIDE_SNAP_PX && (!best || gap < best.gap)) best = { gap, brick: b };
     }
     if (!best) return null;
@@ -534,7 +635,19 @@ export class Game {
 
   /** Add the finished model to the free-build table. False if there is no room. */
   keepModel() {
-    const bricks = this.guide.model.steps.flatMap((s) => s.bricks);
+    return this.addModel(this.guide.model.steps.flatMap((s) => s.bricks));
+  }
+
+  /** Put the first part of a design on the table, to be finished any way you like. */
+  headStart(model) {
+    const steps = model.steps.slice(0, Math.ceil(model.steps.length * 0.45));
+    return this.addModel(steps.flatMap((s) => s.bricks));
+  }
+
+  addModel(bricks) {
+    this.setBox(null);
+    // The example bricks a new player starts with are only in the way.
+    const untouched = JSON.stringify(this.free.save()) === JSON.stringify(STARTER);
     const [first] = bricks;
     const spots = [];
     for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) {
@@ -547,21 +660,80 @@ export class Game {
     const spot = spots.find((s) => gap.every(([x, z]) => clear({ ...s, x: s.x + x, z: s.z + z }))) ?? spots.find(clear);
     if (!spot) return false;
     const before = this.free.save();
+    if (untouched) this.free.clear();
     moveTo(bricks, spot).forEach((b) => this.free.add(b));
     this.#commit(before);
     this.leaveGuide();
+    this.refresh();
+    this.lookAtBuild();
     return true;
+  }
+
+  // ---- play mode ------------------------------------------------------------------
+
+  startPlay() {
+    if (this.play) return;
+    this.putAway();
+    this.#hover.clear();
+    this.stage.held.visible = this.stage.twin.visible = false;
+    this.stage.ghosts.visible = false;
+    this.stage.mirrorLine.visible = false;
+    if (!this.guide) this.lookAtBuild();
+    this.play = new Play(this.stage, this.world);
+    this.onChange();
+  }
+
+  stopPlay() {
+    if (!this.play) return;
+    this.play.stop();
+    this.play = null;
+    this.stage.mirrorLine.visible = this.mirror && !this.guide;
+    this.refresh();
+    this.lookAtBuild();
+  }
+
+  // ---- challenges and mystery boxes ---------------------------------------------------
+
+  setChallenge(challenge) {
+    this.challenge = challenge;
+    store.write('challenge', challenge && { id: challenge.id, name: challenge.name, text: challenge.text });
+    this.onChange();
+  }
+
+  /** How the current challenge is going: [{ label, ok }]. An idea has no rules. */
+  progress() {
+    if (!this.challenge.check) return [];
+    const bricks = [...this.free.bricks.values()];
+    return this.challenge.check(facts(bricks, this.free.structures()), this.scenery);
+  }
+
+  setBox(box) {
+    this.box = box;
+    store.write('box', box);
+    this.onChange();
+  }
+
+  openBox() {
+    this.clearTable();
+    this.setBox(makeBox());
+    sound.cheer();
+  }
+
+  leftInBox(type) {
+    const used = [...this.free.bricks.values()].filter((b) => b.type === type).length;
+    return Math.max(0, (this.box[type]?.count ?? 0) - used);
   }
 
   // ---- drawing ---------------------------------------------------------------
 
   lookAtBuild() {
+    if (this.play?.active) return;
     const { rig } = this.stage;
     if (this.guide) {
       const { model, step } = this.guide;
-      const theta = model.steps[step].view === 'back' ? Math.PI + 0.6 : -0.6;
+      const theta = model.steps[step].view === 'back' ? Math.PI - model.theta : model.theta;
       const built = Math.max(this.world.top, ...this.guide.todo.map((b) => b.y + PARTS[b.type].h));
-      rig.frame({ x: 0, z: 0, y: built * 0.17, size: model.width * 0.8 }, { theta, phi: 1.05 });
+      rig.frame({ x: 0, z: 0, y: built * 0.19, size: Math.max(model.width, model.height * 0.4) * 0.8 }, { theta, phi: 1.05 });
       return;
     }
     let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -588,6 +760,7 @@ export class Game {
   }
 
   refresh() {
+    if (this.play) { this.onChange(); return; }
     for (const id of this.#hover) if (!this.world.bricks.has(id)) this.#hover.delete(id);
     this.#paintBricks();
     if (this.guide) {

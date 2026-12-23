@@ -9,7 +9,10 @@ export class CameraRig {
   goal = { ...HOME, x: 0, y: 1, z: 0 };
   now = { ...HOME, x: 0, y: 1, z: 0 };
 
+  touched = -Infinity; // when the player last turned the camera
+
   orbit(dx, dy) {
+    this.touched = performance.now();
     this.goal.theta -= dx;
     this.goal.phi = THREE.MathUtils.clamp(this.goal.phi - dy, ...LIMITS.phi);
   }

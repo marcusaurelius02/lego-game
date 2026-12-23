@@ -1,8 +1,8 @@
 // Small pictures of parts and models for the tray, drawn from the same 3D shapes.
 import * as THREE from 'three';
-import { COLORS, PARTS, PLATE, footprint } from './parts.js';
+import { PARTS, PLATE, footprint, kindOf } from './parts.js';
 import { partGeometry } from './geometry.js';
-import { clearMaterial, environment, partPosition, solidMaterial, trimMaterial } from './stage.js';
+import { brickColor, environment, material, partPosition, trimMaterial } from './stage.js';
 
 let studio;
 const cache = new Map();
@@ -23,7 +23,7 @@ function open() {
 }
 
 /** A picture of some bricks, as an image URL. */
-export function picture(bricks, { width = 176, height = 132, theta = 0.55, phi = 1.0, fit = 0 } = {}) {
+export function picture(bricks, { width = 176, height = 132, theta = 0.55, phi = 1.0, fit = 0, crop = 1.02 } = {}) {
   const id = JSON.stringify([bricks, width, height, theta, phi]);
   if (cache.has(id)) return cache.get(id);
   studio ??= open();
@@ -32,11 +32,10 @@ export function picture(bricks, { width = 176, height = 132, theta = 0.55, phi =
   const bounds = new THREE.Box3();
   for (const b of bricks) {
     const { body, trim } = partGeometry(b.type);
-    const look = COLORS[b.color];
-    const material = look.clear ? clearMaterial() : solidMaterial();
-    material.color.set(look.hex);
+    const paint = material(kindOf(b.color));
+    brickColor(b.color, paint.color);
     const position = partPosition(b);
-    for (const mesh of [new THREE.Mesh(body, material), trim && new THREE.Mesh(trim, trimMaterial())]) {
+    for (const mesh of [new THREE.Mesh(body, paint), trim && new THREE.Mesh(trim, trimMaterial())]) {
       if (!mesh) continue;
       mesh.position.copy(position);
       mesh.rotation.y = b.rot * Math.PI / 2;
@@ -52,7 +51,7 @@ export function picture(bricks, { width = 176, height = 132, theta = 0.55, phi =
   const reach = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, fit);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  const distance = (reach * 0.84) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const distance = (reach * crop) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   camera.position.set(
     centre.x + distance * Math.sin(phi) * Math.sin(theta),
     centre.y + distance * Math.cos(phi),
@@ -69,4 +68,4 @@ export function picture(bricks, { width = 176, height = 132, theta = 0.55, phi =
 }
 
 export const partPicture = (type, color) =>
-  picture([{ type, color, x: 0, y: 0, z: 0, rot: 0 }], { fit: 1.75 });
+  picture([{ type, color, x: 0, y: 0, z: 0, rot: 0 }], { fit: 1.75, crop: 0.84 });

@@ -6,6 +6,10 @@ const FIN = 'orange';
 export default {
   id: 'stegosaurus',
   name: 'Stegosaurus',
+  level: 1,
+  world: 'room',
+  theta: -0.6,
+  ideas: ['Change its colours to hide it in a jungle, or on Mars.', 'Swap the head for one you invent.', 'Build its baby, with half the bricks.'],
   steps: [
     { text: 'Start with the four feet.', bricks: [
       ['b2x1', 5, 0, 0, 0, 'blue'], ['b2x1', 5, 0, 3, 0, 'blue'],

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PARTS, footprint, studCells } from '../src/parts.js';
+import { PARTS, footprint, partCells, reflect, studCells } from '../src/parts.js';
 import { World, moveTo, turnGroup, SIZE } from '../src/world.js';
 
 const brick = (type, x, y, z, rot = 0, color = 'red') => ({ type, x, y, z, rot, color });
@@ -37,7 +37,7 @@ test('studs turn with the slope', () => {
   assert.deepEqual(cells, ['0,0 1,0', '0,0 0,1', '0,1 1,1', '1,0 1,1']);
   for (const type of Object.keys(PARTS)) for (let r = 0; r < 4; r++) {
     const [w, d] = footprint(type, r);
-    for (const [x, z] of studCells(type, r)) {
+    for (const which of ['studs', 'feet', 'solid']) for (const [x, z] of partCells(type, r, which)) {
       assert.ok(Number.isInteger(x) && Number.isInteger(z) && x >= 0 && z >= 0 && x < w && z < d, `${type} ${r}`);
     }
   }
@@ -103,4 +103,30 @@ test('saving round-trips and damaged saves are ignored', () => {
   assert.equal(copy.bricks.size, 1);
   copy.load({ junk: true });
   assert.equal(copy.bricks.size, 0);
+});
+
+test('an upside-down slope holds on by its narrow end only', () => {
+  const w = new World();
+  w.add(brick('b2x1', 4, 0, 4));
+  assert.equal(w.canPlace([brick('i2x2', 4, 3, 4)]), true, 'narrow end on the studs');
+  assert.equal(w.canPlace([brick('i2x2', 4, 3, 3)]), false, 'wide end on the studs');
+});
+
+test('two mirror images make the original again', () => {
+  for (const type of Object.keys(PARTS)) for (let r = 0; r < 4; r++) {
+    const b = brick(type, 3, 0, 5, r);
+    const twin = reflect(b, SIZE / 2);
+    assert.deepEqual(reflect(twin, SIZE / 2), b);
+    // The studs must land in mirrored places too.
+    const spots = (p, flip) => studCells(p.type, p.rot).map(([x, z]) => `${flip ? SIZE - 1 - p.x - x : p.x + x},${p.z + z}`).sort();
+    assert.deepEqual(spots(twin, true), spots(b, false), `${type} turned ${r}`);
+  }
+});
+
+test('separate models are told apart', () => {
+  const w = new World();
+  w.add(brick('b2x2', 0, 0, 0));
+  w.add(brick('b2x2', 2, 0, 0)); // touching, but not clipped together
+  w.add(brick('b2x2', 0, 3, 0));
+  assert.deepEqual(w.structures().map((s) => s.length), [2, 1]);
 });
