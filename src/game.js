@@ -368,7 +368,7 @@ export class Game {
       const id = act && !this.held && !this.guide && !this.play && this.tool === 'build' ? this.#hit()?.id : null;
       this.#press = {
         pointer: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY,
-        act, id, pan: e.shiftKey || e.button === 1, moved: false, carrying: false,
+        act, id, erase: e.button === 2 && !e.shiftKey, pan: e.shiftKey || e.button === 1, moved: false, carrying: false,
       };
       if (e.button === 1) e.preventDefault();
     });
@@ -422,7 +422,10 @@ export class Game {
           this.#aim();
           if (!this.#place({ keep: false })) this.putAway();
         }
-      } else if (!p.moved && p.act) this.#click();
+      } else if (!p.moved && overTable) {
+        if (p.act) this.#click();
+        else if (p.erase) this.eraseAt();
+      }
       if (this.held) this.#aim();
       this.#hoverAt();
     };
@@ -505,7 +508,23 @@ export class Game {
     if (this.play) return;
     if (this.guide) return this.putAway();
     if (this.held) return this.discard();
+    this.#removeBrick(this.#hit()?.id);
+  }
+
+  /**
+   * A right-click: remove the brick under the pointer, whatever tool is in use.
+   * A new brick in the hand stays there, so building can go straight on.
+   */
+  eraseAt() {
+    if (this.play) return;
+    if (this.held?.source === 'table') return this.discard();
     const id = this.#hit()?.id;
+    if (id == null) return this.putAway();
+    if (this.guide) this.#takeBackInGuide(id);
+    else this.#removeBrick(id);
+  }
+
+  #removeBrick(id) {
     if (id == null) return;
     const before = this.world.save();
     this.world.liftedWith(id).forEach((i) => this.world.remove(i));
@@ -514,6 +533,19 @@ export class Game {
     this.#hover.clear();
     this.refresh();
     this.#hoverAt();
+  }
+
+  // In a guide, a brick from this step goes back on the list. Finished steps stay.
+  #takeBackInGuide(id) {
+    const { guide } = this;
+    if (guide.how !== 'screen') return;
+    const mine = new Set(guide.model.steps[guide.step].bricks.map((b) => [b.x, b.y, b.z].join()));
+    const bricks = this.world.liftedWith(id).map((i) => this.world.bricks.get(i));
+    if (!bricks.every((b) => mine.has([b.x, b.y, b.z].join()))) { sound.nope(); return; }
+    bricks.forEach((b) => this.world.remove(b.id));
+    guide.todo.push(...bricks.map(strip));
+    sound.toss();
+    this.refresh();
   }
 
   // ---- step-by-step guides -----------------------------------------------------
@@ -584,7 +616,7 @@ export class Game {
     if (guide.step === guide.model.steps.length - 1) return this.#finish();
     const at = guide.step;
     // A short pause lets the last brick land before the view moves on.
-    setTimeout(() => { if (this.guide === guide && guide.step === at) this.showStep(at + 1); }, 450);
+    setTimeout(() => { if (this.guide === guide && guide.step === at && !guide.todo.length) this.showStep(at + 1); }, 450);
   }
 
   #finish() {

@@ -31,7 +31,8 @@ npm run build    # make dist/index.html
 | Move a brick and everything on top of it | Click or drag the brick |
 | Turn the brick | `R` |
 | Let go of it | `Esc` |
-| Copy or remove the brick you point at | `C`, `Delete` |
+| Remove the brick you point at | Right-click, or `Delete` |
+| Copy the brick you point at | `C` |
 | Copy a whole model | `G` |
 | Mirror on or off | `F` |
 | Undo, redo | `Ctrl Z`, `Ctrl Y` |
